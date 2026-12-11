@@ -88,7 +88,8 @@ Subsequent lines starting with `* ` are preserved as annotations.
 
 The single-value tokens (`@ < > ^ = ! + ++ §`) make this worse, because **the first match wins**.
 A stray `@e4f6eaf` that comes before your real `@desk` replaces it. A stray `<` before your real
-`<cli.claude-code.<project>` takes over the provenance. Nothing warns you: the task is created
+`<cli.claude-code.<project>` takes over the provenance: that includes an unfilled `<repo>` left
+in from a template. Nothing warns you: the task is created
 as if you meant it.
 
 **Rule: line 1 is a title in plain words, plus your tokens. Put identifiers on `* ` note lines,
@@ -103,6 +104,7 @@ URLs, emails, `key=value` settings and commands.
 | A person or email | `@alice`, `alice@example.com` | `alice`, with the email on a `*` line (`++alice` only to assign) |
 | A numbered step | `step #2`, `#1 of 3` | `step 2`, `1 of 3` |
 | A change or setting | `v1->v2`, `replicas=2`, `<= 5` | `v1 to v2`, `replicas to 2`, `at most 5` |
+| A template placeholder | `<repo>`, `<n>` left in from a template | fill it in; to name one in prose, write `repo` |
 
 **Check what was parsed.** `tm add` and `tm update --text` return the parsed task. Look at it
 before you move on:
