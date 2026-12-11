@@ -29,8 +29,8 @@ export const api = {
     update: (id, text) => req(`/tasks/${id}`, { method: 'PATCH', ...json({ text }) }),
     close:  (id, text) => {
       const lines = (text ?? '').split('\n')
-      let first = lines[0].replace(/\s*§\S+/g, '').trim() + ' §closed'
-      if (!first.includes('>')) first += ' >web.tm'
+      let first = lines[0].replace(/(^|\s+)§\S+/g, '').trim() + ' §closed'
+      if (!/(^|\s)>/.test(first)) first += ' >web.tm'
       const finalText = [first, ...lines.slice(1)].join('\n')
       return req(`/tasks/${id}`, { method: 'PATCH', ...json({ text: finalText }) })
     },
@@ -78,7 +78,7 @@ export function viewToFilter(view, tag, location, assignee) {
 
 export function stripTokens(text) {
   const firstLine = (text ?? '').split('\n')[0]
-  return firstLine.replace(/\s*([!#@^=§>][^\s]+|\+\+?[^\s]+|<[^\s]+)/g, '').trim()
+  return firstLine.replace(/(^|\s+)(?:[!#@^=§>]\S+|\+\+?\S+|<\S+)/g, '').trim()
 }
 
 // Lines after the first are free-form notes (markdown supported).

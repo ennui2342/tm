@@ -242,7 +242,7 @@ def _set_status_in_text(text: str, status: str) -> str:
     """Replace or add §status token in the first line. Open removes it (default)."""
     import re
     lines = text.split("\n", 1)
-    first = re.sub(r"\s*§\S+", "", lines[0]).strip()
+    first = re.sub(r"\s*(?<!\S)§\S+", "", lines[0]).strip()
     if status != "open":
         first = first + f" §{status}"
     tail = ("\n" + lines[1]) if len(lines) > 1 else ""
