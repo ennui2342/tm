@@ -6,13 +6,37 @@ on:
   # The Dependabot merge sweep (dependabot.yml) starts this after merging, since a
   # merge by GITHUB_TOKEN triggers no workflows.
   workflow_dispatch:
+  # Weekly patch rebuild (k8s repo SECURITY.md "Who updates what", SCHEDULE.md):
+  # Wednesdays 11:00 UTC, inside the weekday 10:00-15:00 UK deploy window and the
+  # day after the Tuesday Dependabot run. It rebuilds the same code without the
+  # layer cache, so the apt/apk upgrade layers re-run and the images pick up
+  # base-image and distro security fixes; Flux rolls the new tag out. GitHub
+  # disables schedules after 60 days without commits; the cluster CVE scan would
+  # then flag the stale images.
+  schedule:
+    - cron: "0 11 * * 3"
 
 env:
   REGISTRY: ghcr.io
   IMAGE_PREFIX: ghcr.io/ennui2342/tm
 
 jobs:
+  # The API tests run before anything is pushed (pull requests run them in
+  # ci.yml too). This matters most for the scheduled rebuild, which picks up new
+  # OS packages with no pull request in front of it.
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: API tests
+        run: |
+          docker build --target test -f Dockerfile.api -t tm-api-test .
+          docker run --rm tm-api-test
+
   build:
+    needs: [test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -54,6 +78,9 @@ jobs:
           tags: |
             ${{ env.IMAGE_PREFIX }}-api:latest
             ${{ env.IMAGE_PREFIX }}-api:${{ steps.tag.outputs.tag }}
+          # The weekly scheduled build ignores the cache (cache-to still
+          # refreshes it), so the OS upgrade layer actually re-runs.
+          no-cache: ${{ github.event_name == 'schedule' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -70,13 +97,16 @@ jobs:
             ${{ env.IMAGE_PREFIX }}-frontend:${{ steps.tag.outputs.tag }}
           build-args: |
             VITE_APP_VERSION=${{ steps.tag.outputs.tag }}
+          # The weekly scheduled build ignores the cache (cache-to still
+          # refreshes it), so the OS upgrade layer actually re-runs.
+          no-cache: ${{ github.event_name == 'schedule' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   # Deploy notification — see the "CI deploy notifications" standard in the
   # global Claude Code instructions.
   notify:
-    needs: [build]
+    needs: [test, build]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -91,6 +121,7 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           TAG: ${{ needs.build.outputs.tag }}
           BRANCH: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
@@ -104,7 +135,10 @@ jobs:
           # 'Deploy-Note:' (global Claude Code instructions). Best effort: if the
           # lookups fail, the notice is sent without it.
           ABOUT=""
-          if [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
+          if [ "$EVENT" = "schedule" ]; then
+            # Same code as last time: say so rather than repeat the last commit.
+            ABOUT="🔁 Weekly patch rebuild: same code, current OS security fixes"
+          elif [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
             MSG=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.message 2>/dev/null || true)
             PR=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] // empty | {n: .number, t: .title, u: .user.login, b: (.body // "")}' 2>/dev/null || true)
             NUM=$(printf '%s' "$PR" | jq -r '.n // empty' 2>/dev/null)
@@ -123,8 +157,9 @@ jobs:
             if [ -n "$NOTE" ]; then ABOUT=$(printf '%s\n📝 %s' "$ABOUT" "$NOTE"); fi
           fi
           if [ "$FAILED" = "true" ]; then
-            payload=$(jq -n --arg url "$RUN_URL" --arg br "$BRANCH" \
-              '{embeds:[{title:"❌ tm build failed",description:("Push to `\($br)` failed — no deployment. [View logs](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/tm"}}]}')
+            if [ "$EVENT" = "schedule" ]; then WHAT="Weekly patch rebuild"; else WHAT="Push to \`$BRANCH\`"; fi
+            payload=$(jq -n --arg url "$RUN_URL" --arg what "$WHAT" \
+              '{embeds:[{title:"❌ tm build failed",description:("\($what) failed — no deployment. [View logs](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/tm"}}]}')
           else
             payload=$(jq -n --arg tag "$TAG" --arg about "$ABOUT" \
               '{embeds:[{title:"✅ tm deployed",description:((if $about != "" then $about + "\n" else "" end) + "Image tag `\($tag)` pushed — Flux will reconcile shortly."),color:3066993,footer:{text:"github.com/ennui2342/tm"}}]}')

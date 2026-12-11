@@ -1,5 +1,12 @@
 FROM python:3.12-slim AS base
 WORKDIR /app
+# Pick up Debian security fixes the python:3.12-slim tag hasn't been rebuilt
+# with yet. The layer is cached on ordinary builds; the weekly scheduled build
+# (build.yml) runs with no-cache, so this re-runs and the image gets current
+# OS packages every week even when the code hasn't changed.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 # Install exactly what uv.lock pins, so the image matches the lock file and
 # Dependabot's alerts and PRs (which read uv.lock) describe what actually runs.
 # Until 2026-12-01 this was a bare `pip install -e .`, which resolved whatever
