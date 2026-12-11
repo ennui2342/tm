@@ -50,3 +50,19 @@ Feature: Left nav navigation
     Then I see "Open task" in the task list
     And I see "Waiting task" in the task list
     And I see "Started task" in the task list
+
+  Scenario: Assignee nav links filter to that agent
+    Given the task store has an open task "Agent job +cli.claude-code.opsimath"
+    And the task store has an open task "Someone else's job +cli.claude-code.k8s"
+    When I visit the All Tasks view
+    And I click the "+opsimath" assignee in the nav
+    Then I see "Agent job" in the task list
+    But I do not see "Someone else's job" in the task list
+
+  Scenario: Assignee nav links filter to that person
+    Given the task store has an open task "Mark's job ++ennui2342"
+    And the task store has an open task "Agent only job +cli.claude-code.k8s"
+    When I visit the All Tasks view
+    And I click the "++ennui2342" assignee in the nav
+    Then I see "Mark's job" in the task list
+    But I do not see "Agent only job" in the task list

@@ -12,6 +12,7 @@ from fastapi.responses import Response
 from .db import (
     init_db,
     close_db,
+    db_assignees,
     db_counts,
     db_create_task,
     db_delete_task,
@@ -24,6 +25,7 @@ from .db import (
 from .filters import parse_filter
 from .migrations import run_migrations
 from .models import (
+    AssigneeCount,
     Counts,
     FilterItem,
     FilterPatch,
@@ -178,6 +180,11 @@ async def tags():
 @app.get("/locations", response_model=list[LocationCount])
 async def locations():
     return await db_locations()
+
+
+@app.get("/assignees", response_model=list[AssigneeCount])
+async def assignees():
+    return await db_assignees()
 
 
 @app.get("/counts", response_model=Counts)

@@ -142,3 +142,48 @@ def test_counts_started(client_with_insert):
     insert("Not started yet")
     r = client.get("/counts")
     assert r.json()["started"] == 1
+
+
+# ── GET /assignees ────────────────────────────────────────────────────────────
+
+def test_assignees_lists_agents_and_humans_with_counts(client_with_insert):
+    client, insert = client_with_insert
+    insert("Agent task one +cli.claude-code.opsimath")
+    insert("Agent task two +cli.claude-code.opsimath")
+    insert("Handed back +cli.claude-code.opsimath ++ennui2342", status="wait")
+    insert("Human task ++ennui2342")
+    insert("Unassigned task #research")
+    r = client.get("/assignees")
+    assert r.status_code == 200
+    assert r.json() == [
+        {"kind": "agent", "assignee": "cli.claude-code.opsimath", "count": 3, "wait": 1},
+        {"kind": "human", "assignee": "ennui2342", "count": 2, "wait": 1},
+    ]
+
+
+def test_assignees_ignores_closed_tasks(client_with_insert):
+    client, insert = client_with_insert
+    insert("Open +cli.claude-code.tm")
+    insert("Closed +cli.claude-code.tm", status="closed", completed_at="2024-01-01T00:00:00+00:00")
+    insert("Closed only +cli.claude-code.retired", status="closed", completed_at="2024-01-01T00:00:00+00:00")
+    r = client.get("/assignees")
+    assert r.json() == [
+        {"kind": "agent", "assignee": "cli.claude-code.tm", "count": 1, "wait": 0},
+    ]
+
+
+def test_assignees_empty_when_none_assigned(client_with_insert):
+    client, insert = client_with_insert
+    insert("No assignee")
+    assert client.get("/assignees").json() == []
+
+
+def test_assignee_filter_matches_sidebar_count(client_with_insert):
+    import base64
+    client, insert = client_with_insert
+    insert("A +cli.claude-code.tm")
+    insert("B +cli.claude-code.tm ++ennui2342")
+    insert("C ++ennui2342")
+    for tok, n in (("+cli.claude-code.tm", 2), ("++ennui2342", 2)):
+        f = base64.b64encode(tok.encode()).decode()
+        assert len(client.get(f"/tasks?filter={f}").json()) == n

@@ -136,6 +136,24 @@ async def db_locations() -> list[dict]:
     return [{"location": r[0], "count": r[1]} for r in rows]
 
 
+async def db_assignees() -> list[dict]:
+    """Agents and people with non-closed tasks assigned, with open and wait counts."""
+    sql = (
+        "SELECT kind, assignee, count(*) AS count, "
+        "SUM(CASE WHEN status='wait' THEN 1 ELSE 0 END) AS wait FROM ("
+        "  SELECT 'agent' AS kind, assignee_agent AS assignee, status FROM tasks "
+        "  WHERE assignee_agent IS NOT NULL AND status!='closed' "
+        "  UNION ALL "
+        "  SELECT 'human' AS kind, assignee_human AS assignee, status FROM tasks "
+        "  WHERE assignee_human IS NOT NULL AND status!='closed'"
+        ") GROUP BY kind, assignee ORDER BY kind, assignee"
+    )
+    db = await _get_db()
+    async with db.execute(sql) as cur:
+        rows = await cur.fetchall()
+    return [{"kind": r[0], "assignee": r[1], "count": r[2], "wait": r[3]} for r in rows]
+
+
 async def db_counts() -> dict:
     today_start, today_end = _today_bounds()
     db = await _get_db()

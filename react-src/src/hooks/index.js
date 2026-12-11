@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, viewToFilter } from '../api'
 
-export function useTasks(view, tag, location, explicitFilter, showClosed = false) {
-  const filter = explicitFilter !== undefined ? explicitFilter : viewToFilter(view, tag, location)
+export function useTasks(view, tag, location, explicitFilter, showClosed = false, assignee) {
+  const filter = explicitFilter !== undefined ? explicitFilter : viewToFilter(view, tag, location, assignee)
   return useQuery({
     queryKey: ['tasks', filter, showClosed],
     queryFn:  () => api.tasks.list(filter, showClosed),
@@ -51,6 +51,14 @@ export function useLocations() {
   })
 }
 
+export function useAssignees() {
+  return useQuery({
+    queryKey: ['assignees'],
+    queryFn:  api.assignees,
+    refetchInterval: 10_000,
+  })
+}
+
 export function useFilters() {
   return useQuery({
     queryKey: ['filters'],
@@ -67,7 +75,7 @@ function useInvalidate(...keys) {
 }
 
 export function useCreateTask() {
-  const invalidate = useInvalidate('tasks', 'counts', 'tags', 'locations')
+  const invalidate = useInvalidate('tasks', 'counts', 'tags', 'locations', 'assignees')
   return useMutation({
     mutationFn: (text) => api.tasks.create(text),
     onSuccess:  invalidate,
@@ -76,7 +84,7 @@ export function useCreateTask() {
 
 export function useUpdateTask() {
   const qc = useQueryClient()
-  const invalidate = useInvalidate('tasks', 'tags', 'locations')
+  const invalidate = useInvalidate('tasks', 'tags', 'locations', 'assignees')
   return useMutation({
     mutationFn: ({ id, text }) => api.tasks.update(id, text),
     onSuccess: (updated) => {
@@ -87,7 +95,7 @@ export function useUpdateTask() {
 }
 
 export function useCloseTask() {
-  const invalidate = useInvalidate('tasks', 'counts')
+  const invalidate = useInvalidate('tasks', 'counts', 'assignees')
   return useMutation({
     mutationFn: ({ id, text }) => api.tasks.close(id, text),
     onSuccess:  invalidate,
@@ -95,7 +103,7 @@ export function useCloseTask() {
 }
 
 export function useDeleteTask() {
-  const invalidate = useInvalidate('tasks', 'counts', 'tags', 'locations')
+  const invalidate = useInvalidate('tasks', 'counts', 'tags', 'locations', 'assignees')
   return useMutation({
     mutationFn: (id) => api.tasks.delete(id),
     onSuccess:  invalidate,

@@ -56,7 +56,11 @@ See [`docs/api.md`](docs/api.md#filter-syntax) for the full filter reference.
 | `/view/closed` | Closed tasks |
 | `/view/tag?tag=<name>` | Tasks with a specific tag |
 | `/view/location?location=<name>` | Tasks at a specific location |
+| `/view/assignee?agent=<name>` | Tasks assigned to an agent (`+<name>`) |
+| `/view/assignee?human=<name>` | Tasks assigned to a person (`++<name>`) |
 | `/favourite/<idx>` | Saved filter by index |
+
+The sidebar's **Assignees** section lists every agent (by short project name, e.g. `+opsimath` for `cli.claude-code.opsimath`) and person with open tasks, with the open count and, in amber, how many are waiting.
 
 Append `?task=<id>` (the task's UUID) to any view URL to open a specific task directly, e.g. `/view/all?task=61f1ec50-0898-4c1e-9a7a-3f2b1d0e5c11`. On the mobile layout this opens straight onto the task's detail pane.
 

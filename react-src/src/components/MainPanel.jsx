@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useTasks, useTask, useFilters } from '../hooks'
-import { viewToFilter } from '../api'
+import { assigneeToken } from '../api'
 import ActionBar from './ActionBar'
 import SmartAddBar from './SmartAddBar'
 import TaskList from './TaskList'
@@ -12,6 +12,9 @@ export default function MainPanel({ favourite, mobile, selectedId: controlledId,
   const [searchParams] = useSearchParams()
   const tag      = searchParams.get('tag')
   const location = searchParams.get('location')
+  const agent    = searchParams.get('agent')
+  const human    = searchParams.get('human')
+  const assignee = human ? { kind: 'human', name: human } : agent ? { kind: 'agent', name: agent } : null
   const taskParam = searchParams.get('task')
 
   const [_selectedId, _setSelectedId] = useState(() => taskParam || null)  // task ids are UUID strings
@@ -21,7 +24,7 @@ export default function MainPanel({ favourite, mobile, selectedId: controlledId,
   // Clear the selection when the view changes, but not on mount: a ?task= deep
   // link must survive. Compare with the previous view rather than using a
   // first-render flag, which StrictMode's double-run of effects defeats.
-  const viewKey = JSON.stringify([view, tag, location, idx])
+  const viewKey = JSON.stringify([view, tag, location, agent, human, idx])
   const prevViewKey = useRef(viewKey)
   useEffect(() => {
     if (prevViewKey.current === viewKey) return
@@ -39,6 +42,7 @@ export default function MainPanel({ favourite, mobile, selectedId: controlledId,
     location,
     favFilter,
     showClosed,
+    assignee,
   )
   const { data: selected } = useTask(selectedId)
 
@@ -49,6 +53,7 @@ export default function MainPanel({ favourite, mobile, selectedId: controlledId,
         .join(' ')
     : view === 'tag' && tag ? `#${tag}`
     : view === 'location' && location ? `@${location}`
+    : view === 'assignee' && assignee ? assigneeToken(assignee.kind, assignee.name)
     : ''
 
   function handleSelect(id) {

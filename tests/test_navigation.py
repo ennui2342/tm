@@ -55,3 +55,9 @@ def visit_started(page, server_url):
 def click_tag_nav(page, tag):
     page.locator(".nav-section a", has_text=tag).first.click()
     page.wait_for_selector(".task-list")
+
+
+@when(parsers.parse('I click the "{label}" assignee in the nav'))
+def click_assignee_nav(page, label):
+    page.locator(".assignees-section a", has_text=label).first.click()
+    page.wait_for_selector(".task-list")
