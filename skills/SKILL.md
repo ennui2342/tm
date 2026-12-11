@@ -5,6 +5,9 @@ description: >
   Use when an agent needs to create, list, update, close, or query tasks —
   for productivity workflows (email triage, reminders), project coordination
   (subtask delegation, status tracking), or passing work items between agents.
+  Read it before writing any task text. A task's first line is parsed: # @ ! ^ = + < > start
+  tokens anywhere on it, even mid-word, so a title never has PR #12, repo#12, @<sha> or
+  image@sha256. Put identifiers on "* " note lines.
 allowed-tools: Bash(tm:*)
 ---
 
@@ -70,6 +73,50 @@ Tokens are embedded in task text (first line only). Order doesn't matter.
 Subsequent lines starting with `* ` are preserved as annotations.
 
 > **Multi-line tasks:** All SmartAdd tokens — including `<source` — belong on the **first line only**. When a task includes note lines (`* ...`), the provenance token must still appear on line 1, not appended to the last note line.
+
+## The first line is parsed, not free text
+
+**Reserved on line 1: `#` `@` `!1`–`!3` `^` `=` `+` `++` `§` `<` `>`.** Each one starts a token
+**anywhere on the line, even in the middle of a word**. No space is needed in front of it:
+
+- `isfdb-adapter#13: refresh…` is the tag `13:`, and `merge PR #1` is the tag `1`.
+- `mariadb:11.8.10@sha256:f9c8…` makes the digest the task's **location**, and so does
+  `fixed in @e4f6eaf` with the commit.
+- In `https://…/pull/12#issuecomment-9` the anchor becomes a tag, and in `?a=b` the `=b` becomes a duration.
+- `replicas=2` is read as a duration, `v1->v2` as a completion token and `<= 5` as provenance.
+  Each is also cut out of the task's name.
+
+The single-value tokens (`@ < > ^ = ! + ++ §`) make this worse, because **the first match wins**.
+A stray `@e4f6eaf` that comes before your real `@desk` replaces it. A stray `<` before your real
+`<cli.claude-code.<project>` takes over the provenance: that includes an unfilled `<repo>` left
+in from a template. Nothing warns you: the task is created
+as if you meant it.
+
+**Rule: line 1 is a title in plain words, plus your tokens. Put identifiers on `* ` note lines,
+which are never parsed.** That covers commit SHAs, image refs and digests, PR and issue numbers,
+URLs, emails, `key=value` settings and commands.
+
+| To mention | Not on line 1 | Write instead |
+|------------|---------------|---------------|
+| A PR or issue | `PR #12`, `tm#12`, `#1` | `tm PR 12` in the title, and the URL on a `* PR:` line |
+| A commit | `@e4f6eaf`, `fixed in @e4f6eaf` | `commit e4f6eaf`, or put it on a `*` line |
+| An image | `mariadb@sha256:…` | `mariadb 11.8.10` in the title, and the digest on a `*` line |
+| A person or email | `@alice`, `alice@example.com` | `alice`, with the email on a `*` line (`++alice` only to assign) |
+| A numbered step | `step #2`, `#1 of 3` | `step 2`, `1 of 3` |
+| A change or setting | `v1->v2`, `replicas=2`, `<= 5` | `v1 to v2`, `replicas to 2`, `at most 5` |
+| A template placeholder | `<repo>`, `<n>` left in from a template | fill it in; to name one in prose, write `repo` |
+
+**Check what was parsed.** `tm add` and `tm update --text` return the parsed task. Look at it
+before you move on:
+
+```bash
+tm add "…" | jq '{name, tags, location, priority, assignee_agent, assignee_human}'
+```
+
+Rewrite line 1 with `tm update <id> --text "…"` if any of these is true:
+- `tags` holds something you didn't write as a tag.
+- `location` is set but you didn't give one.
+- `name` is missing words.
 
 ---
 
@@ -170,7 +217,12 @@ tm add "Analyse dataset +analyst.analyse #.project-x <aswarm.orchestrator.planne
 tm add "Call Alice ^tomorrow =30m ++alice"
 
 # Claude Code agent — always specify provenance using project basename
-tm add "Review PR #dev !1 <cli.claude-code.tm"
+tm add "Review the parser change !1 #dev <cli.claude-code.tm"
+
+# Mentioning a PR or commit: plain words in the title, identifiers on note lines
+tm add "Review and merge tm PR 31: reserved-character docs !2 +cli.claude-code.tm <cli.claude-code.k8s
+* PR: https://github.com/ennui2342/tm/pull/31
+* Commit: e4f6eaf"
 ```
 
 Returns the created task object (HTTP 201).
