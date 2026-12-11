@@ -46,9 +46,22 @@ export const api = {
   counts:    () => req('/counts'),
   tags:      () => req('/tags'),
   locations: () => req('/locations'),
+  assignees: () => req('/assignees'),
 }
 
-export function viewToFilter(view, tag, location) {
+// Filter token for an assignee: + for an agent, ++ for a person (see filters.py).
+export function assigneeToken(kind, assignee) {
+  if (!assignee) return ''
+  return kind === 'human' ? `++${assignee}` : `+${assignee}`
+}
+
+// Agents are named cli.claude-code.<project>: show the project.
+export function assigneeLabel(kind, assignee) {
+  if (kind === 'human') return assignee
+  return assignee.split('.').pop()
+}
+
+export function viewToFilter(view, tag, location, assignee) {
   switch (view) {
     case 'inbox':    return '^inbox'
     case 'today':    return '^today'
@@ -56,6 +69,7 @@ export function viewToFilter(view, tag, location) {
     case 'closed':   return '§closed'
     case 'tag':      return tag      ? `#${tag}`       : ''
     case 'location': return location ? `@${location}`  : ''
+    case 'assignee': return assigneeToken(assignee?.kind, assignee?.name)
     case 'wait':     return '§wait'
     case 'started':  return '§started'
     default:         return ''

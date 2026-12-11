@@ -3,7 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useCounts, useTags, useLocations, useFilters, useCreateFilter, useDeleteFilter, useReorderFilters, useTaskCount } from '../hooks'
+import { assigneeLabel, assigneeToken } from '../api'
+import { useCounts, useTags, useLocations, useAssignees, useFilters, useCreateFilter, useDeleteFilter, useReorderFilters, useTaskCount } from '../hooks'
 
 function Badge({ count, urgent }) {
   if (!count) return null
@@ -16,7 +17,7 @@ function Badge({ count, urgent }) {
   )
 }
 
-function NavItem({ to, label, badge, urgent }) {
+function NavItem({ to, label, badge, urgent, wait, title }) {
   const { pathname, search } = useLocation()
   const current = pathname + search
   const isActive = current === to || (pathname === to && !search)
@@ -30,9 +31,18 @@ function NavItem({ to, label, badge, urgent }) {
             ? 'border-l-2 border-indigo-500 bg-indigo-600/25 pl-[10px] text-white'
             : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
         }`}
+        title={title}
       >
         {label}
       </Link>
+      {wait > 0 && (
+        <span
+          className="assignee-wait mr-1 rounded bg-amber-900/60 px-1.5 py-0.5 text-xs font-medium text-amber-300"
+          title={`${wait} waiting`}
+        >
+          {wait}
+        </span>
+      )}
       <Badge count={badge} urgent={urgent} />
       <div className="w-5 flex-shrink-0" />
     </div>
@@ -166,6 +176,7 @@ export default function Sidebar() {
   const { data: counts = {} }   = useCounts()
   const { data: tags = [] }     = useTags()
   const { data: locs = [] }     = useLocations()
+  const { data: assignees = [] } = useAssignees()
   const { data: filters = [] }  = useFilters()
   const [addingFilter, setAddingFilter] = useState(false)
   const reorderFilters = useReorderFilters()
@@ -229,6 +240,24 @@ export default function Sidebar() {
                 to={`/view/location?location=${encodeURIComponent(l.location)}`}
                 label={`@${l.location}`}
                 badge={l.count}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      {assignees.length > 0 && (
+        <>
+          <SectionHeading label="Assignees" />
+          <div className="nav-section assignees-section">
+            {assignees.map(a => (
+              <NavItem
+                key={`${a.kind}:${a.assignee}`}
+                to={`/view/assignee?${a.kind}=${encodeURIComponent(a.assignee)}`}
+                label={a.kind === 'human' ? `++${assigneeLabel(a.kind, a.assignee)}` : `+${assigneeLabel(a.kind, a.assignee)}`}
+                title={assigneeToken(a.kind, a.assignee)}
+                badge={a.count}
+                wait={a.wait}
               />
             ))}
           </div>

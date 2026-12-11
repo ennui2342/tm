@@ -267,6 +267,27 @@ Ordered alphabetically by location name.
 
 ---
 
+### GET /assignees
+
+List every agent and person with non-closed tasks assigned, with counts. Agents come from
+`+agent` tokens (`assignee_agent`), people from `++human` tokens (`assignee_human`); a task
+assigned to both counts once under each.
+
+**Response** `200 OK`
+
+```json
+[
+  {"kind": "agent", "assignee": "cli.claude-code.opsimath", "count": 4, "wait": 1},
+  {"kind": "human", "assignee": "ennui2342", "count": 7, "wait": 2}
+]
+```
+
+`count` is the number of non-closed tasks; `wait` is how many of those are `§wait` (on an agent's
+task, that means handed back). Assignees whose tasks are all closed are left out. Ordered by kind
+(agents first), then name. Filter to one with `+<agent>` or `++<human>` (see [Filter syntax](#filter-syntax)).
+
+---
+
 ### GET /counts
 
 Summary counts for the standard views.

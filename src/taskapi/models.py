@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 
@@ -35,6 +37,13 @@ class TagCount(BaseModel):
 class LocationCount(BaseModel):
     location: str
     count: int
+
+
+class AssigneeCount(BaseModel):
+    kind: Literal["agent", "human"]
+    assignee: str
+    count: int
+    wait: int
 
 
 class Counts(BaseModel):
