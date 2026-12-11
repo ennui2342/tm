@@ -6,8 +6,8 @@ description: >
   for productivity workflows (email triage, reminders), project coordination
   (subtask delegation, status tracking), or passing work items between agents.
   Read it before writing any task text. A task's first line is parsed: # @ ! ^ = + < > start
-  tokens anywhere on it, even mid-word, so a title never has PR #12, repo#12, @<sha> or
-  image@sha256. Put identifiers on "* " note lines.
+  a token at the start of any word, so a title never has PR #12, @<sha>, <repo> or <= 5.
+  Put identifiers on "* " note lines.
 allowed-tools: Bash(tm:*)
 ---
 
@@ -77,19 +77,22 @@ Subsequent lines starting with `* ` are preserved as annotations.
 ## The first line is parsed, not free text
 
 **Reserved on line 1: `#` `@` `!1`–`!3` `^` `=` `+` `++` `§` `<` `>`.** Each one starts a token
-**anywhere on the line, even in the middle of a word**. No space is needed in front of it:
+when it begins a word: at the start of the line or straight after a space. In the middle of a
+word it is plain text, so `isfdb-adapter#13`, `mariadb:11.8.10@sha256:…`, `alice@example.com`,
+`?a=b`, `replicas=2`, `v1->v2` and `v1.32.13+k3s1` stay in the name and set nothing.
+(Before 2026-12-11 they did start tokens; old tasks may still carry what was parsed then.)
 
-- `isfdb-adapter#13: refresh…` is the tag `13:`, and `merge PR #1` is the tag `1`.
-- `mariadb:11.8.10@sha256:f9c8…` makes the digest the task's **location**, and so does
-  `fixed in @e4f6eaf` with the commit.
-- In `https://…/pull/12#issuecomment-9` the anchor becomes a tag, and in `?a=b` the `=b` becomes a duration.
-- `replicas=2` is read as a duration, `v1->v2` as a completion token and `<= 5` as provenance.
-  Each is also cut out of the task's name.
+At a word start they always count, whatever follows:
+
+- `merge PR #1` is the tag `1`, and `step #2` is the tag `2`.
+- `fixed in @e4f6eaf` makes the commit the task's **location**.
+- `<= 5` is read as provenance, and an unfilled `<repo>` left in from a template is too.
+- Punctuation glued on the front hides a token: `(#home)` is **not** a tag. Leave a space
+  before every token you mean.
 
 The single-value tokens (`@ < > ^ = ! + ++ §`) make this worse, because **the first match wins**.
 A stray `@e4f6eaf` that comes before your real `@desk` replaces it. A stray `<` before your real
-`<cli.claude-code.<project>` takes over the provenance: that includes an unfilled `<repo>` left
-in from a template. Nothing warns you: the task is created
+`<cli.claude-code.<project>` takes over the provenance. Nothing warns you: the task is created
 as if you meant it.
 
 **Rule: line 1 is a title in plain words, plus your tokens. Put identifiers on `* ` note lines,
@@ -98,12 +101,12 @@ URLs, emails, `key=value` settings and commands.
 
 | To mention | Not on line 1 | Write instead |
 |------------|---------------|---------------|
-| A PR or issue | `PR #12`, `tm#12`, `#1` | `tm PR 12` in the title, and the URL on a `* PR:` line |
+| A PR or issue | `PR #12`, `#1` | `tm PR 12` in the title, and the URL on a `* PR:` line |
 | A commit | `@e4f6eaf`, `fixed in @e4f6eaf` | `commit e4f6eaf`, or put it on a `*` line |
-| An image | `mariadb@sha256:…` | `mariadb 11.8.10` in the title, and the digest on a `*` line |
-| A person or email | `@alice`, `alice@example.com` | `alice`, with the email on a `*` line (`++alice` only to assign) |
+| An image | `mariadb @sha256:…` | `mariadb 11.8.10` in the title, and the digest on a `*` line |
+| A person or email | `@alice`, `<alice@example.com>` | `alice`, with the email on a `*` line (`++alice` only to assign) |
 | A numbered step | `step #2`, `#1 of 3` | `step 2`, `1 of 3` |
-| A change or setting | `v1->v2`, `replicas=2`, `<= 5` | `v1 to v2`, `replicas to 2`, `at most 5` |
+| A change or setting | `-> v2`, `= 2`, `<= 5` | `v1 to v2`, `replicas to 2`, `at most 5` |
 | A template placeholder | `<repo>`, `<n>` left in from a template | fill it in; to name one in prose, write `repo` |
 
 **Check what was parsed.** `tm add` and `tm update --text` return the parsed task. Look at it

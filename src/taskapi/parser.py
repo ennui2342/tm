@@ -4,21 +4,25 @@ from datetime import timezone
 
 import dateparser
 
-_TAG_RE = re.compile(r"(?<![<+])#(\S+)")
-_PRIO_RE = re.compile(r"!([123])\b")
-_DUE_RE = re.compile(r"\^(\S+)")
-_LOC_RE = re.compile(r"@(\S+)")
-_HUMAN_RE = re.compile(r"\+\+(\S+)")
-_AGENT_RE = re.compile(r"(?<!\+)\+(?!\+)(\S+)")
-_DUR_RE = re.compile(r"=(\S+)")
-_SRC_RE = re.compile(r"<(\S+)")
-_STATUS_RE = re.compile(r"§(\S+)")
-_COMPLETE_RE = re.compile(r">(\S+)")
-_TOKEN_RE = re.compile(r"\s*([!#@^=§>][^\s]+|\+\+?[^\s]+|<[^\s]+)")
+# Every token must start a word: (?<!\S) means "at the start of the line or
+# after whitespace". So repo#13, image@sha256:..., ?a=b, replicas=2, v1->v2 and
+# v1.32.13+k3s1 are plain text, not tokens. Only the first line is parsed.
+_W = r"(?<!\S)"
+_TAG_RE = re.compile(_W + r"#(\S+)")
+_PRIO_RE = re.compile(_W + r"!([123])\b")
+_DUE_RE = re.compile(_W + r"\^(\S+)")
+_LOC_RE = re.compile(_W + r"@(\S+)")
+_HUMAN_RE = re.compile(_W + r"\+\+(\S+)")
+_AGENT_RE = re.compile(_W + r"\+(?!\+)(\S+)")
+_DUR_RE = re.compile(_W + r"=(\S+)")
+_SRC_RE = re.compile(_W + r"<(\S+)")
+_STATUS_RE = re.compile(_W + r"§(\S+)")
+_COMPLETE_RE = re.compile(_W + r">(\S+)")
+_TOKEN_RE = re.compile(r"\s*" + _W + r"([!#@^=§>][^\s]+|\+\+?[^\s]+|<[^\s]+)")
 
 
-_STATUS_SUB_RE = re.compile(r"\s*§\S+")
-_COMPLETE_SUB_RE = re.compile(r"\s*>\S+")
+_STATUS_SUB_RE = re.compile(r"\s*" + _W + r"§\S+")
+_COMPLETE_SUB_RE = re.compile(r"\s*" + _W + r">\S+")
 
 
 def _token_ts(now: str) -> str:

@@ -114,3 +114,62 @@ def test_strip_tokens_removes_status_alongside_other_tokens():
 def test_strip_tokens_leaves_annotation_lines():
     result = strip_tokens("Task §wait\n* a note")
     assert result == "Task"
+
+
+# ── Tokens only start at word starts (start of line or after whitespace) ─────
+
+@pytest.mark.parametrize("text", [
+    "Review and merge isfdb-adapter#13: refresh",
+    "Read https://example.com/pull/12#issuecomment-9",
+])
+def test_mid_word_hash_is_not_a_tag(text):
+    assert parse_text(text)["tags"] == "[]"
+    assert strip_tokens(text) == text
+
+def test_image_digest_is_not_a_location():
+    text = "Update mariadb:11.8.10@sha256:f9c8e149 @desk"
+    r = parse_text(text)
+    assert r["location"] == "desk"
+    assert strip_tokens(text) == "Update mariadb:11.8.10@sha256:f9c8e149"
+
+def test_email_is_not_a_location():
+    assert parse_text("Email alice@example.com")["location"] is None
+
+@pytest.mark.parametrize("text", ["Set replicas=2", "Deploy the new ?all=true route"])
+def test_mid_word_equals_is_not_a_duration(text):
+    assert parse_text(text)["duration"] is None
+    assert strip_tokens(text) == text
+
+def test_arrow_is_not_a_completion_token():
+    text = "cert-manager auto-upgraded v1.21.0->v1.21.1 §closed"
+    assert parse_text(text)["completed_at"] is None
+    stamped = stamp_completion(text, "2026-12-11T09:00:00+00:00")
+    assert "v1.21.0->v1.21.1 " in stamped
+    assert stamped.endswith(" >:2026-12-11T09:00:00Z")
+    assert remove_completion(stamped) == text
+
+def test_version_plus_is_not_an_agent():
+    text = "Upgrade k3s to v1.32.13+k3s1"
+    assert parse_text(text)["assignee_agent"] is None
+    assert strip_tokens(text) == text
+
+def test_less_than_mid_word_is_not_provenance():
+    text = "Keep x<=5 <cli.claude-code.tm"
+    out = inject_source_timestamp(text, "2026-12-11T09:00:00+00:00")
+    assert out == "Keep x<=5 <cli.claude-code.tm:2026-12-11T09:00:00Z"
+
+def test_mid_word_priority_and_status_ignored():
+    r = parse_text("Say hi!1 and a§b")
+    assert r["priority"] is None
+    assert r["status"] == "open"
+
+def test_token_at_line_start_still_parses():
+    r = parse_text("#home Fix the tap")
+    assert r["tags"] == '["home"]'
+    assert strip_tokens("#home Fix the tap") == "Fix the tap"
+
+def test_word_start_tokens_still_parse():
+    r = parse_text("Call Alice !1 #gtd @desk ^2026-12-12 =30m ++alice +agent.x <src §wait")
+    assert r["tags"] == '["gtd"]'
+    assert (r["priority"], r["location"], r["duration"]) == (1, "desk", "30m")
+    assert (r["assignee_human"], r["assignee_agent"], r["status"]) == ("alice", "agent.x", "wait")
