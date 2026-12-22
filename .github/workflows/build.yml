@@ -5,16 +5,17 @@ on:
     branches: [main]
   # The Dependabot merge sweep (dependabot.yml) starts this after merging, since a
   # merge by GITHUB_TOKEN triggers no workflows.
+  # `patch_rebuild` is the weekly patch rebuild (k8s SECURITY.md "Who updates what",
+  # SCHEDULE.md): the same code, no layer cache, so the image picks up current OS
+  # security fixes. The Mac's github-schedule pipeline (ennui2342/agents) starts it on
+  # Wednesdays at 12:35 UK. It isn't a `schedule:` here because GitHub ran those
+  # hours late, which could deploy at night (k8s tm 86ee76bc).
   workflow_dispatch:
-  # Weekly patch rebuild (k8s repo SECURITY.md "Who updates what", SCHEDULE.md):
-  # Wednesdays 11:00 UTC, inside the weekday 10:00-15:00 UK deploy window and the
-  # day after the Tuesday Dependabot run. It rebuilds the same code without the
-  # layer cache, so the apt/apk upgrade layers re-run and the images pick up
-  # base-image and distro security fixes; Flux rolls the new tag out. GitHub
-  # disables schedules after 60 days without commits; the cluster CVE scan would
-  # then flag the stale images.
-  schedule:
-    - cron: "0 11 * * 3"
+    inputs:
+      patch_rebuild:
+        description: "Weekly patch rebuild: same code, no layer cache"
+        type: boolean
+        default: false
 
 env:
   REGISTRY: ghcr.io
@@ -22,7 +23,7 @@ env:
 
 jobs:
   # The API tests run before anything is pushed (pull requests run them in
-  # ci.yml too). This matters most for the scheduled rebuild, which picks up new
+  # ci.yml too). This matters most for the weekly rebuild, which picks up new
   # OS packages with no pull request in front of it.
   test:
     runs-on: ubuntu-latest
@@ -78,9 +79,9 @@ jobs:
           tags: |
             ${{ env.IMAGE_PREFIX }}-api:latest
             ${{ env.IMAGE_PREFIX }}-api:${{ steps.tag.outputs.tag }}
-          # The weekly scheduled build ignores the cache (cache-to still
+          # The weekly patch rebuild ignores the cache (cache-to still
           # refreshes it), so the OS upgrade layer actually re-runs.
-          no-cache: ${{ github.event_name == 'schedule' }}
+          no-cache: ${{ inputs.patch_rebuild == true }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -97,9 +98,9 @@ jobs:
             ${{ env.IMAGE_PREFIX }}-frontend:${{ steps.tag.outputs.tag }}
           build-args: |
             VITE_APP_VERSION=${{ steps.tag.outputs.tag }}
-          # The weekly scheduled build ignores the cache (cache-to still
+          # The weekly patch rebuild ignores the cache (cache-to still
           # refreshes it), so the OS upgrade layer actually re-runs.
-          no-cache: ${{ github.event_name == 'schedule' }}
+          no-cache: ${{ inputs.patch_rebuild == true }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -121,7 +122,7 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           TAG: ${{ needs.build.outputs.tag }}
           BRANCH: ${{ github.ref_name }}
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ inputs.patch_rebuild && 'patch-rebuild' || github.event_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
@@ -135,7 +136,7 @@ jobs:
           # 'Deploy-Note:' (global Claude Code instructions). Best effort: if the
           # lookups fail, the notice is sent without it.
           ABOUT=""
-          if [ "$EVENT" = "schedule" ]; then
+          if [ "$EVENT" = "patch-rebuild" ]; then
             # Same code as last time: say so rather than repeat the last commit.
             ABOUT="🔁 Weekly patch rebuild: same code, current OS security fixes"
           elif [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
@@ -157,7 +158,7 @@ jobs:
             if [ -n "$NOTE" ]; then ABOUT=$(printf '%s\n📝 %s' "$ABOUT" "$NOTE"); fi
           fi
           if [ "$FAILED" = "true" ]; then
-            if [ "$EVENT" = "schedule" ]; then WHAT="Weekly patch rebuild"; else WHAT="Push to \`$BRANCH\`"; fi
+            if [ "$EVENT" = "patch-rebuild" ]; then WHAT="Weekly patch rebuild"; else WHAT="Push to \`$BRANCH\`"; fi
             payload=$(jq -n --arg url "$RUN_URL" --arg what "$WHAT" \
               '{embeds:[{title:"❌ tm build failed",description:("\($what) failed — no deployment. [View logs](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/tm"}}]}')
           else
