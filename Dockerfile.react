@@ -8,7 +8,10 @@ EXPOSE 5173
 CMD ["npm", "run", "dev"]
 
 # ── build ─────────────────────────────────────────────────────────────────────
-FROM node:20-alpine AS build
+# Runs on the build machine's own architecture: the bundle is static files, and
+# under QEMU (CI builds arm64 on amd64) `npm install` sometimes crashes with an
+# illegal instruction and then hangs.
+FROM --platform=$BUILDPLATFORM node:20-alpine AS build
 ARG VITE_APP_VERSION=dev
 ENV VITE_APP_VERSION=$VITE_APP_VERSION
 WORKDIR /app
